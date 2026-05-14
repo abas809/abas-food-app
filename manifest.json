@@ -1,0 +1,9 @@
+{
+  "name": "ثبت سفارش غذا",
+  "short_name": "FoodApp",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#eef2f7",
+  "theme_color": "#0a4c8a",
+  "orientation": "portrait"
+}

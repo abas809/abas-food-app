@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<html lang='fa' dir='rtl'>
+<head>
+<meta charset='UTF-8'>
+<meta name='viewport' content='width=device-width, initial-scale=1.0, viewport-fit=cover'>
+<title>ثبت سفارش غذا</title>
+
+<link rel='manifest' href='manifest.json'>
+<meta name='theme-color' content='#0a4c8a'>
+<meta name='apple-mobile-web-app-capable' content='yes'>
+<meta name='apple-mobile-web-app-status-bar-style' content='default'>
+<meta name='apple-mobile-web-app-title' content='غذا'>
+
+<script src='https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js'></script>
+
+<style>
+* { box-sizing: border-box; }
+html, body { width: 100%; margin: 0; padding: 0; }
+body {
+  font-family: sans-serif;
+  background: #eef2f7;
+  padding: 20px;
+  overflow-x: auto;
+  -webkit-tap-highlight-color: transparent;
+}
+#captureArea {
+  background: white;
+  padding: 25px;
+  border-radius: 15px;
+  width: 1400px;
+  min-width: 1400px;
+  margin: 0 auto;
+}
+.btn {
+  padding: 12px 18px;
+  margin: 10px 5px;
+  background: #0a4c8a;
+  color: white;
+  border: none;
+  border-radius: 10px;
+  cursor: pointer;
+  font-size: 15px;
+}
+.btn.secondary { background: #6c757d; }
+.table-wrap { width: 100%; overflow-x: auto; }
+
+table {
+  width: 100%;
+  min-width: 1350px;
+  border-collapse: collapse;
+  margin-top: 20px;
+  background: white;
+  table-layout: fixed;
+}
+
+thead th {
+  background: #0a4c8a;
+  color: white;
+  padding: 14px 8px;
+  text-align: center;
+  position: sticky;
+  top: 0;
+}
+
+td {
+  padding: 12px 8px;
+  text-align: center;
+  background: white;
+}
+
+select,
+input {
+  width: 100%;
+  min-height: 44px;
+  padding: 10px;
+  text-align: center;
+  border-radius: 8px;
+  border: 1px solid #bbb;
+  font-size: 16px;
+}
+
+input[type='checkbox'] {
+  width: 22px;
+  height: 22px;
+}
+
+tr.paid td { background: #b9f5b9 !important; }
+
+.total-box {
+  margin-top: 20px;
+  background: #0a4c8a;
+  color: white;
+  padding: 15px 20px;
+  border-radius: 10px;
+  font-size: 20px;
+  font-weight: bold;
+  width: fit-content;
+}
+
+.madarkharj-box {
+  margin-top: 20px;
+  padding: 18px;
+  background: #f8fafc;
+  border: 2px solid #dbe4ee;
+  border-radius: 12px;
+  display: flex;
+  align-items: center;
+  gap: 15px;
+  flex-wrap: wrap;
+}
+
+.madarkharj-box label {
+  font-weight: bold;
+  color: #0a4c8a;
+}
+
+.madarkharj-box select,
+.madarkharj-box input {
+  width: 260px;
+}
+
+@media (max-width: 768px) {
+  body { padding: 10px; }
+}
+</style>
+
+<script>
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('./service-worker.js');
+  });
+}
+
+function formatNumber(value){
+  const n = String(value ?? '').replace(/,/g,'').replace(/\D/g,'');
+  return n === '' ? '' : Number(n).toLocaleString('en-US');
+}
+
+function parseNumber(value){
+  return Number(String(value).replace(/,/g,'').replace(/\D/g,'')) || 0;
+}
+
+function calculateRow(row){
+  let inputs = row.querySelectorAll('.calc');
+  let total = 0;
+  inputs.forEach(i => total += parseNumber(i.value));
+  row.querySelector('.rowTotal').innerText = formatNumber(total) || '0';
+  calculateGrandTotal();
+}
+
+function calculateGrandTotal(){
+  let totals = document.querySelectorAll('.rowTotal');
+  let grand = 0;
+  totals.forEach(t => grand += parseNumber(t.innerText));
+  document.getElementById('grandTotal').innerText = formatNumber(grand) || '0';
+}
+
+function addEvents(row){
+  let inputs = row.querySelectorAll('.calc');
+
+  inputs.forEach(input => {
+    input.addEventListener('input', function(){
+      let raw = this.value.replace(/,/g,'').replace(/\D/g,'');
+      this.value = raw === '' ? '' : formatNumber(raw);
+      calculateRow(row);
+    });
+  });
+
+  row.querySelector('.payCheck').addEventListener('change', function(){
+    if(this.checked) row.classList.add('paid');
+    else row.classList.remove('paid');
+  });
+}
+
+function addRow(){
+  let table = document.getElementById('foodTable');
+  let template = document.getElementById('rowTemplate');
+  let newRow = template.cloneNode(true);
+
+  newRow.removeAttribute('id');
+
+  newRow.querySelectorAll('input').forEach(i => {
+    if(i.type === 'text') i.value = '';
+    if(i.type === 'checkbox') i.checked = false;
+  });
+
+  newRow.querySelectorAll('select').forEach(s => s.selectedIndex = 0);
+  newRow.querySelector('.rowTotal').innerText = '0';
+  newRow.classList.remove('paid');
+
+  addEvents(newRow);
+  table.appendChild(newRow);
+  calculateGrandTotal();
+}
+
+function deleteRow(){
+  let table = document.getElementById('foodTable');
+  if(table.rows.length > 1) table.deleteRow(table.rows.length - 1);
+  calculateGrandTotal();
+}
+
+function exportJPG(){
+  const area = document.getElementById('captureArea');
+
+  html2canvas(area, {
+    scale: 4,
+    useCORS: true,
+    backgroundColor: '#ffffff'
+  }).then(canvas => {
+    let link = document.createElement('a');
+    link.download = 'food_order.jpg';
+    link.href = canvas.toDataURL('image/jpeg', 1.0);
+    link.click();
+  });
+}
+
+window.onload = function(){
+  addEvents(document.getElementById('rowTemplate'));
+  calculateGrandTotal();
+};
+</script>
+</head>
+<body>
+<div id='captureArea'>
+<h2 style='text-align:center;'>ثبت سفارش غذا</h2>
+
+<button class='btn' onclick='addRow()'>➕ اضافه کردن ردیف</button>
+<button class='btn secondary' onclick='deleteRow()'>➖ حذف ردیف</button>
+<button class='btn' onclick='exportJPG()'>📸 خروجی JPG</button>
+
+<div class='table-wrap'>
+<table border='1'>
+<thead>
+<tr>
+<th style='width:14%;'>نام</th>
+<th style='width:22%;'>غذا</th>
+<th style='width:12%;'>قیمت غذا</th>
+<th style='width:12%;'>سس</th>
+<th style='width:12%;'>نان</th>
+<th style='width:12%;'>نوشابه</th>
+<th style='width:10%;'>جمع</th>
+<th style='width:6%;'>پرداخت</th>
+</tr>
+</thead>
+<tbody id='foodTable'>
+<tr id='rowTemplate'>
+<td>
+<select>
+<option disabled selected>انتخاب کنید</option>
+<option>مرادی</option>
+<option>جعفری</option>
+<option>نوروزی</option>
+<option>مامدی</option>
+<option>بهادر احمدی</option>
+<option>میلاد احمدی</option>
+</select>
+</td>
+<td>
+<input list='foods' placeholder='انتخاب غذا'>
+<datalist id='foods'>
+<option value='پیتزا مخلوط'>
+<option value='پیتزا مخصوص'>
+<option value='جوجه با برنج'>
+<option value='کباب با برنج'>
+<option value='مرغ با برنج'>
+<option value='همبرگر'>
+</datalist>
+</td>
+<td><input type='text' class='calc'></td>
+<td><input type='text' class='calc'></td>
+<td><input type='text' class='calc'></td>
+<td><input type='text' class='calc'></td>
+<td class='rowTotal'>0</td>
+<td><input type='checkbox' class='payCheck'></td>
+</tr>
+</tbody>
+</table>
+</div>
+
+<div class='total-box'>جمع کل: <span id='grandTotal'>0</span></div>
+
+<div class='madarkharj-box'>
+<label>مادر خرج:</label>
+<select>
+<option disabled selected>انتخاب کنید</option>
+<option>مرادی</option>
+<option>جعفری</option>
+<option>نوروزی</option>
+<option>مامدی</option>
+<option>بهادر احمدی</option>
+<option>میلاد احمدی</option>
+</select>
+
+<label>شماره کارت:</label>
+<input type='text' placeholder='شماره کارت را وارد کنید'>
+</div>
+
+</div>
+</body>
+</html>
